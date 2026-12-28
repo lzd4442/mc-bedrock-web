@@ -1,0 +1,113 @@
+
+:root{
+  --dur: 2.4s;
+  --hold: 0.12s;
+}
+
+.sheet{
+  position:fixed; right:24px; bottom:24px;
+  width:460px; max-width:calc(100vw - 48px);
+  border-radius:0;
+  overflow:hidden;
+  background:rgba(0,0,0,0.82);
+  backdrop-filter:blur(18px) saturate(1.4);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);
+  border:1px solid rgba(255,255,255,0.10);
+  box-shadow:0 12px 40px rgba(0,0,0,.5);
+  color:#f2f2f7;
+  cursor:pointer;
+
+  transform:translateX(120%) translateY(10px) scale(.96);
+  opacity:0;
+  pointer-events:none;
+  transition:transform .4s cubic-bezier(.22,1,.36,1),
+             opacity .25s ease,
+             background .2s ease;
+}
+.sheet.show{
+  transform:translateX(0) translateY(0) scale(1);
+  opacity:1;
+  pointer-events:auto;
+}
+.sheet:hover{ background:rgba(20,20,20,0.9); }
+.sheet.hide{
+  transform:translateX(120%) translateY(10px) scale(.96);
+  opacity:0;
+  pointer-events:none;
+  transition:transform .30s cubic-bezier(.4,0,1,1),
+             opacity .22s ease .06s;
+}
+
+.sheet .row{ display:flex; align-items:center; gap:16px; padding:20px 22px; }
+
+.sheet .vbar{
+  width:4px; height:34px; flex-shrink:0;
+  border-radius:2px;
+  background:linear-gradient(180deg,#30d158,#1f9e43);
+}
+
+.sheet .eye{
+  width:30px; height:30px; flex-shrink:0;
+  fill:none; stroke:#fff; stroke-width:1.8;
+  stroke-linecap:round; stroke-linejoin:round;
+  transition:transform .3s cubic-bezier(.22,1,.36,1);
+}
+.sheet:hover .eye{ transform:scale(1.12); }
+
+.sheet .text{
+  font-size:18px; line-height:1.4; flex:1;
+  opacity:0; transform:translateY(6px);
+  transition:opacity .3s ease, transform .3s ease;
+}
+.sheet.show .text{ opacity:1; transform:translateY(0); transition-delay:.58s; }
+.sheet.hide .text{ opacity:0; transform:translateY(-4px); transition-delay:0s; }
+
+.sheet .bar-wrap{ height:4px; width:100%; background:rgba(255,255,255,0.08); }
+.sheet .bar{
+  height:100%; width:100%;
+  background:linear-gradient(90deg,#30d158,#7dffb0);
+  transform-origin:left center;
+  transform:scaleX(0);
+}
+.sheet.show .bar{ animation:sheetFill var(--dur) linear .5s forwards; }
+@keyframes sheetFill{ from{ transform:scaleX(0); } to{ transform:scaleX(1); } }
+.sheet.hide .bar{ animation:sheetUnfill .26s cubic-bezier(.4,0,1,1) forwards; }
+@keyframes sheetUnfill{
+  from{ transform:scaleX(1); transform-origin:left center; }
+  to  { transform:scaleX(0); transform-origin:right center; }
+}
+
+/* 接入适配：卡片在 #stage 内（stage 有 transform，fixed 相对它定位并随整体缩放） */
+.sheet{ z-index:230; font-family:"Minecraft Seven v2","Noto Sans SC",sans-serif; }
+.sheet .text{ font-size:max(18px, calc(14px * var(--font-scale))); }
+
+/* 制作人员列表：红色底，文字跟随系统明暗模式（白天白字 / 黑夜黑字） */
+.credits{
+  position:absolute; inset:0; z-index:240;
+  background:#ff3b3b;
+  color:#fff;
+  font-family:"Minecraft Seven v2","Noto Sans SC",sans-serif;
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  box-sizing:border-box; padding:40px 60px; text-align:center;
+  cursor:pointer;
+}
+.credits.show{ display:flex; }
+@media (prefers-color-scheme: dark){ .credits{ color:#000; } }
+.credits-title{
+  font-size:max(28px, calc(20px * var(--font-scale)));
+  letter-spacing:2px; margin-bottom:42px;
+  text-shadow:none;
+}
+.credits-section{
+  font-size:max(16px, calc(12px * var(--font-scale)));
+  margin:0 0 14px; opacity:.86;
+}
+.credits-line{
+  font-size:max(18px, calc(13px * var(--font-scale)));
+  line-height:1.9; letter-spacing:1px;
+}
+.credits-block{ margin-bottom:34px; }
+.credits-close{
+  margin-top:14px; font-size:max(13px, calc(10px * var(--font-scale)));
+  opacity:.72; text-decoration:underline;
+}

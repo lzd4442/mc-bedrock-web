@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>MinecraftBedrock Edition</title>
+<!--
+  MinecraftBedrock Edition
+  设计稿：1400 × 788（对应 26.71 实机截图），所有坐标按该稿绝对定位，等比缩放适配屏幕。
+  背景素材：Deep Freeze / 至深寒意（26.70）官方全景静帧，冷调压暗后定格显示。
+  素材以 base64 内嵌，单文件可离线打开。
+
+  ============ 迭代令牌（TOKEN） ============
+  TOKEN:PANORAMA       全景背景层，替换为六面 cubemap 渲染器时可整体换掉
+  TOKEN:PLAYER_MODEL   人物模型占位，后续把 Steve 模型递到这个槽里
+  每个令牌都有 START / END 注释与 data-token 属性，方便脚本定位替换。
+  ==========================================
+-->
+<style><!-- @include css/style-613.css --></style>
+
+<style id="sheet-credits-skin"><!-- @include css/style-905373.css --></style>
+</head>
+<body>
+<script type="text/plain" id="bgm-data-0"><!-- @audio bgm-data-0 --></script>
+<script type="text/plain" id="bgm-data-1"><!-- @audio bgm-data-1 --></script>
+<script type="text/plain" id="bgm-data-2"><!-- @audio bgm-data-2 --></script>
+<script type="text/plain" id="bgm-data-3"><!-- @audio bgm-data-3 --></script>
+<script type="text/plain" id="bgm-data-4"><!-- @audio bgm-data-4 --></script>
+<script type="text/plain" id="sfx-data"><!-- @audio sfx-data --></script>
+<script type="text/plain" id="step-data"><!-- @audio step-data --></script>
+<audio id="menu-bgm" preload="auto"></audio>
+<audio id="sfx-step-a" preload="auto"></audio>
+<audio id="sfx-step-b" preload="auto"></audio>
+<audio id="sfx-break" preload="auto"></audio>
+<div id="stage">
+  <!-- 启动画面：Mojang Studios -->
+  <div id="splash" title="点击跳过"><div id="splash-hint">点击屏幕以继续</div></div>
+  <script><!-- @include js/app.js --></script>
+<div class="sheet" id="sheet" onclick="handleClick()">
+  <div class="row">
+    <div class="vbar"></div>
+    <svg class="eye" viewBox="0 0 24 24">
+      <path d="M1.5 12S5 5.5 12 5.5 22.5 12 22.5 12 19 18.5 12 18.5 1.5 12 1.5 12Z"/>
+      <circle cx="12" cy="12" r="3.2"/>
+    </svg>
+    <div class="text">点击查看制作人员列表</div>
+  </div>
+  <div class="bar-wrap"><div class="bar"></div></div>
+</div>
+<div class="credits" id="credits">
+  <div class="credits-title">制作人员名单</div>
+  <div class="credits-block">
+    <div class="credits-section">版权来源</div>
+    <div class="credits-line">Mojang Studios</div>
+  </div>
+  <div class="credits-block">
+    <div class="credits-section">制作人员</div>
+    <div class="credits-line">模型 HY4</div>
+    <div class="credits-line">模型 Cloud</div>
+    <div class="credits-line">李梓豆</div>
+  </div>
+  <div class="credits-close">点击返回</div>
+</div>
+
+<script id="sheet-credits-js"><!-- @include js/ui/ui.js --></script>
+
+
+
+  <!-- TOKEN:PANORAMA_START -->
+  <div class="panorama" id="panorama" data-token="PANORAMA" aria-hidden="true"></div>
+  <!-- TOKEN:PANORAMA_END -->
+  <div class="vignette"></div>
+
+  <button class="icon-btn" id="btn-settings" data-open="设置" aria-label="设置"><img src="{{asset:assets/ui/98cf2a71f213.png}}" alt="设置"></button>
+  <button class="icon-btn" id="btn-inbox" aria-label="收件箱"><img src="{{asset:assets/ui/4d5724d80555.png}}" alt="收件箱"></button>
+  <button class="icon-btn" id="btn-social" aria-label="社交"><img src="{{asset:assets/ui/3b7eee6ffb9c.png}}" alt="社交"><img class="social-count" src="{{asset:assets/ui/6f65f3285e72.png}}" alt="2"></button>
+
+  <div class="nameplate" id="nameplate">Steve</div>
+
+  <!-- TOKEN:PLAYER_MODEL_START -->
+  <div class="player-slot" id="player-slot" data-token="PLAYER_MODEL"
+       data-spec="left:920px; top:205px; width:260px; height:470px; 对齐 1400×788 设计稿">
+    <canvas id="steve-canvas" width="520" height="940"></canvas>
+    <img class="sprite" id="steve-sprite" src="{{asset:assets/ui/496db69536e6.png}}" alt="Steve">
+  </div>
+  <!-- TOKEN:PLAYER_MODEL_END -->
+
+  <nav class="menu">
+    <button class="btn" id="btn-play"><img class="label" src="{{asset:assets/ui/7ce107b60f26.png}}" alt="PLAY"></button>
+    <button class="btn" id="btn-realms" data-open="Realms"><img class="label" src="{{asset:assets/ui/cf90eafcf674.png}}" alt="Realms"></button>
+    <button class="btn" id="btn-market" data-open="市场（Marketplace）"><img class="label" src="{{asset:assets/ui/68d6efa5d323.png}}" alt="Marketplace"></button>
+    <button class="btn" id="btn-dressing"><img class="label" src="{{asset:assets/ui/7152cb8755ae.png}}" alt="Dressing room"></button>
+  </nav>
+
+  <div class="scroll-hint" id="scroll-hint" aria-label="向下滚动"><span class="arrow"></span>SCROLL<span class="arrow"></span></div>
+
+  <div class="shelf" id="shelf">
+    <button class="shelf-close" id="shelf-close">✕</button>
+    <h2>最近玩过</h2>
+    <div class="cards">
+      <div class="card world" data-open="世界：新的冰洞">
+        <img class="thumb" src="{{asset:assets/ui/dba988fb6c8a.png}}" alt="经典世界图标">
+        <div class="cap">深邃冰原<span class="badge">生存 · 昨天</span></div>
+      </div>
+      <div class="card realm" data-open="Realms">
+        <img class="thumb" src="{{asset:assets/ui/8befca61abcf.png}}" alt="下界传送门">
+        <div class="cap">我的领域<span class="badge">Realms</span></div>
+      </div>
+      <div class="card" data-open="服务器">
+        <img class="thumb" src="{{asset:assets/ui/cecb2a58255c.png}}" alt="经典PVP服务器">
+        <div class="cap">精选服务器<span class="badge">Servers</span></div>
+      </div>
+      <div class="card market" data-open="市场内容">
+        <img class="thumb" src="{{asset:assets/ui/d06fb530ad80.png}}" alt="至深寒意宣传图">
+        <div class="cap">至深寒意地图<span class="badge">Marketplace</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- 更衣室：Dressing Room（实机 My Characters 布局） -->
+  <div class="dressing-screen ore-anim" id="dressing-screen">
+    <div class="dr-bg"></div><div class="dr-shade"></div>
+    <div class="dr-topbar">
+      <button class="dr-back" id="dr-back" aria-label="返回"><img src="{{asset:assets/ui/b28b83a5192e.png}}" alt=""></button>
+      <span class="dr-title">Dressing Room</span>
+      <div class="dr-coins" id="dr-coins"><img class="dr-coin" src="{{asset:assets/ui/b68437b63d95.png}}" alt=""><span class="dr-coin-num">0</span></div>
+    </div>
+    <div class="dr-sidebar" id="dr-sidebar">
+      <button class="dr-hamburger" id="dr-hamburger" aria-label="展开侧边栏"><img src="{{asset:assets/ui/237cff1d0f15.png}}" alt=""></button>
+      <div class="dr-tabs">
+        <div class="dr-tab sel" data-tab="characters"><img src="{{asset:assets/ui/bea3a46e1af6.png}}" alt=""><span class="label">My Characters</span></div>
+        <div class="dr-tab" data-tab="creator"><img src="{{asset:assets/ui/d23daf946833.png}}" alt=""><span class="label">Character Creator</span></div>
+        <div class="dr-tab" data-tab="skins"><img src="{{asset:assets/ui/f11fec94f431.png}}" alt=""><span class="label">Classic Skins</span></div>
+        <div class="dr-tab" data-tab="emotes"><img src="{{asset:assets/ui/c829e6f6e39d.png}}" alt=""><span class="label">Emotes</span></div>
+        <div class="dr-tab" data-tab="capes"><img src="{{asset:assets/ui/b30b94c75651.png}}" alt=""><span class="label">Capes</span></div>
+      </div>
+    </div>
+    <div class="dr-main">
+      <div class="dr-page active" data-page="characters">
+        <div class="dr-slots" id="dr-slots"></div>
+        <button class="dr-nav prev" id="dr-prev" aria-label="上一个角色"><img src="{{asset:assets/ui/85660bfaf303.png}}" alt=""></button>
+        <button class="dr-nav next" id="dr-next" aria-label="下一个角色"><img src="{{asset:assets/ui/85660bfaf303.png}}" alt=""></button>
+        <div class="dr-hint" id="dr-hint">This is your current Character</div>
+        <button class="dr-action dr-edit" id="dr-edit">Edit Character</button>
+        <button class="dr-action dr-trash" id="dr-trash" aria-label="删除角色"><img src="{{asset:assets/ui/143759bd03b0.png}}" alt=""></button>
+        <button class="dr-action dr-info" id="dr-info" aria-label="角色信息"><img src="{{asset:assets/ui/6db932666954.png}}" alt=""></button>
+      </div>
+      <div class="dr-page" data-page="creator">
+        <div class="dr-panel">
+          <h3>Featured Items</h3>
+          <div class="dr-group">
+            <div class="dr-group-head" data-group="body">Body</div>
+            <div class="dr-items" id="dr-body-items"></div>
+          </div>
+          <div class="dr-group">
+            <div class="dr-group-head" data-group="style">Style</div>
+            <div class="dr-items" id="dr-style-items"></div>
+          </div>
+        </div>
+        <div class="dr-creator-figure"><img id="dr-creator-img" alt="角色预览"></div>
+        <div class="dr-item-name" id="dr-item-name">Steve</div>
+      </div>
+      <div class="dr-page" data-page="skins">
+        <div class="dr-subtabs">
+          <button class="dr-subtab sel" data-sub="owned">Owned</button>
+          <button class="dr-subtab" data-sub="more">Get More Skins</button>
+          <button class="dr-subtab" data-sub="pass">REALMS PLUS</button>
+        </div>
+        <button class="dr-import" id="dr-import">Import New Skin</button>
+        <div class="dr-skin-grid" id="dr-skin-grid"></div>
+      </div>
+      <div class="dr-page" data-page="emotes">
+        <div class="dr-empty-slots" id="dr-emote-slots"></div>
+      </div>
+      <div class="dr-page" data-page="capes">
+        <div class="dr-cape-grid" id="dr-cape-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 收件箱：Ore UI 布局，默认一封项目简介邮件 -->
+  <div class="inbox-screen ore-anim" id="inbox-screen">
+    <div class="inbox-topbar">
+      <button class="inbar-btn" id="inbox-back" aria-label="返回"><img src="{{asset:assets/ui/b28b83a5192e.png}}" alt="返回"></button>
+      <h1>INBOX</h1>
+      <button class="inbar-btn" id="inbox-settings" aria-label="收件箱设置"><img src="{{asset:assets/ui/f9d82b3592c8.png}}" alt="设置"></button>
+    </div>
+
+    <div class="inbox-nav">
+      <div class="inbox-tab selected"><img src="{{asset:assets/ui/90286736f227.png}}" alt="">News<span class="badge" id="inbox-badge">1</span></div>
+      <div class="inbox-tab"><img src="{{asset:assets/ui/edf5d7c42797.png}}" alt="">Invites</div>
+      <div class="inbox-tab"><img src="{{asset:assets/ui/50a52f9b3303.png}}" alt="">Realms</div>
+      <div class="inbox-tab"><img src="{{asset:assets/ui/479bb31b52d2.png}}" alt="">Marketplace Pass</div>
+      <div class="inbox-tab"><img src="{{asset:assets/ui/c698025a9df4.png}}" alt="">Feedback</div>
+    </div>
+
+    <div class="inbox-list" id="inbox-list">
+      <span class="inbox-group-label">Recent</span>
+      <div id="inbox-recent"></div>
+      <div id="inbox-history-group"><span class="inbox-group-label history">History</span></div>
+      <div id="inbox-history"></div>
+      <div class="inbox-empty" id="inbox-empty" hidden>没有更多消息</div>
+    </div>
+    <div class="inbox-scrollbar"></div>
+
+    <div class="inbox-detail ore-anim" id="inbox-detail">
+      <div class="dhead">
+        <button id="inbox-detail-back"><img src="{{asset:assets/ui/b28b83a5192e.png}}" alt="">Back</button>
+      </div>
+      <img class="hero" id="inbox-hero" src="" alt="">
+      <div class="dbody">
+        <h2 id="inbox-detail-title"></h2>
+        <div class="meta" id="inbox-detail-meta"></div>
+        <p id="inbox-detail-body"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 社交抽屉：点右上角 Social 图标滑出 -->
+  <div class="social-scrim" id="social-scrim"></div>
+  <aside class="social-drawer" id="social-drawer" aria-label="社交">
+    <div class="social-head">
+      <h1>SOCIAL</h1>
+      <button class="x" id="social-close" aria-label="关闭">✕</button>
+    </div>
+    <div class="social-tabs">
+      <button class="social-tab" data-tab="world">World</button>
+      <button class="social-tab selected" data-tab="people">People</button>
+      <button class="social-tab" data-tab="party">Party</button>
+    </div>
+    <div class="social-search">
+      <img src="{{asset:assets/ui/03c907914642.png}}" alt="">
+      <input id="social-filter" type="text" placeholder="Search for people" autocomplete="off">
+    </div>
+    <div class="social-body" id="social-body"></div>
+    <div class="social-foot">使用 <u>Microsoft 账户</u> 管理线上安全</div>
+  </aside>
+
+  <!-- ---------- 假的 Play：Ore UI 世界选择 ---------- -->
+  <div class="ore-screen play ore-anim" id="play-screen">
+    <div class="ore-topbar">
+      <button class="ore-back" id="play-back"><img src="{{asset:assets/ui/b28b83a5192e.png}}" alt="返回"></button>
+      <h1>PLAY</h1>
+      <button class="ore-social" id="play-social" aria-label="Social"><span class="social-icon-wrap"><img src="{{asset:assets/ui/3b7eee6ffb9c.png}}" alt=""><img class="social-count" src="{{asset:assets/ui/6f65f3285e72.png}}" alt="2"></span></button>
+    </div>
+    <div class="play-tabs">
+      <button class="play-tab selected" data-ptab="worlds"><img src="{{asset:assets/ui/49a1dd3fb598.png}}" alt="">Worlds (6)</button>
+      <button class="play-tab" data-ptab="realms"><img src="{{asset:assets/ui/d47ecdc23061.png}}" alt="">Realms</button>
+      <button class="play-tab" data-ptab="servers"><img src="{{asset:assets/ui/2f81da47c450.png}}" alt="">Servers</button>
+    </div>
+    <div class="play-tools" id="play-tools">
+      <button class="grid-toggle" id="play-grid-toggle" title="切换视图"><img src="{{asset:assets/ui/502edc643b22.png}}" alt="网格"></button>
+      <button class="ore-btn green" id="play-create">Create new world</button>
+      <button class="ore-btn gray" id="play-import"><img src="{{asset:assets/ui/64e846fe457d.png}}" alt="">Import world</button>
+    </div>
+    <div class="play-grid" id="play-grid"></div>
+    <div class="play-pager" id="play-pager">1 / 1</div>
+    <div class="play-empty" id="play-empty">
+      <div class="big" id="play-empty-big">NO REALMS FOUND</div>
+      <div class="small" id="play-empty-small">You don't have any Realms yet.</div>
+    </div>
+    <div class="ore-scrollbar" id="play-scrollbar"><div class="thumb"></div></div>
+  </div>
+
+  <!-- ---------- 假的创建世界 ---------- -->
+  <div class="ore-screen create ore-anim" id="create-screen">
+    <div class="ore-topbar">
+      <button class="ore-back" id="create-back"><img src="{{asset:assets/ui/b28b83a5192e.png}}" alt="返回"></button>
+      <h1>CREATE NEW WORLD</h1>
+    </div>
+    <div class="create-body">
+      <aside class="create-side">
+        <img class="world-thumb" src="{{asset:assets/ui/695f0b4876db.png}}" alt="世界缩略图">
+        <button class="ore-btn green side-btn" id="world-create">CREATE</button>
+        <button class="ore-btn purple side-btn" id="world-create-realms">Create on Realms</button>
+        <div class="side-tabs" id="side-tabs">
+          <div class="side-tab selected" data-stab="general"><img src="{{asset:assets/ui/edce96aa0081.png}}" alt="">General</div>
+          <div class="side-tab" data-stab="advanced"><img src="{{asset:assets/ui/64e846fe457d.png}}" alt="">Advanced</div>
+          <div class="side-tab" data-stab="multiplayer"><img src="{{asset:assets/ui/a29540e33a69.png}}" alt="">Multiplayer</div>
+          <div class="side-tab" data-stab="cheats"><img src="{{asset:assets/ui/3653aac2f616.png}}" alt="">Cheats</div>
+          <div class="side-tab" data-stab="resource"><img src="{{asset:assets/ui/6bb37fa3cb53.png}}" alt="">Resource Packs</div>
+          <div class="side-tab" data-stab="behavior"><img src="{{asset:assets/ui/e9a8a5dd3608.png}}" alt="">Behavior Packs</div>
+          <div class="side-tab" data-stab="experiments"><img src="{{asset:assets/ui/ce72a069088b.png}}" alt="">Experiments</div>
+        </div>
+      </aside>
+      <section class="create-settings" id="create-settings"></section>
+    </div>
+  </div>
+
+  <!-- ---------- 故意进不去 ---------- -->
+  <div class="loading-screen ore-anim" id="loading-screen">
+    <div class="load-dim"></div>
+    <img class="load-logo" src="{{asset:assets/ui/1dd928f2abe3.png}}" alt="">
+    <div class="load-status" id="load-status">GENERATING WORLD</div>
+    <div class="load-panel">
+      <div class="load-title" id="load-title">GENERATING WORLD</div>
+      <div class="load-stage" id="load-stage">LOADING RESOURCES</div>
+      <div class="xp-wrap">
+        <div class="xp-bar"><div class="xp-fill" id="load-fill"></div></div>
+        <div class="xp-num" id="load-num">0%</div>
+      </div>
+      <div class="load-tip" id="load-tip">TIP: Sleep in a bed to set your spawn point.</div>
+    </div>
+    <div class="ore-dialog ore-anim" id="load-dialog">
+      <div class="dlg-title">COULDN'T ENTER THE WORLD</div>
+      <div class="dlg-body">The world was created,<br>but couldn't be opened.</div>
+      <button class="ore-btn green" id="load-ok">OK</button>
+    </div>
+  </div>
+
+  <!-- ---------- 设置：基岩版 Ore UI 两栏结构（左侧分类 / 右侧细调项），全中文 ---------- -->
+  <div class="set-screen" id="set-screen">
+    <div class="set-top">
+      <button class="set-back" id="set-back">&lt; 设置</button>
+      <div class="set-title" id="set-title">视频设置</div>
+    </div>
+    <div class="set-side" id="set-side"></div>
+    <div class="set-main" id="set-main"></div>
+    <div class="set-foot">
+      <button class="st-btn" id="set-reset">重置为默认值</button>
+      <button class="st-btn" id="set-resume">返回游戏</button>
+      <button class="st-btn" id="set-exit">退出世界</button>
+    </div>
+  </div>
+
+  <!-- ---------- 加载完成直接进去的真实世界 ---------- -->
+  <div class="game-layer ore-anim" id="game-layer">
+    <canvas id="game-canvas" width="1400" height="788"></canvas>
+    <div class="water-filter" id="water-filter"></div>
+    <div class="game-hud">
+      <div class="crosshair"></div>
+      <div class="game-info" id="game-info"></div>
+      <button class="game-exit" id="game-exit">MENU</button>
+    </div>
+    <canvas class="paper-doll" id="doll-canvas" width="160" height="200"></canvas>
+    <div class="touch-controls" id="touch-controls">
+      <!-- 全屏视角拖拽区，置于按钮下层，避免按按钮误转镜头 -->
+      <div class="look-zone" id="look-zone"></div>
+
+      <!-- 顶部静态按钮条：聊天 / 菜单 -->
+      <div class="top-bar">
+        <div class="top-btn" id="tb-chat"><img src="{{asset:assets/ui/112520d46102.png}}" alt=""></div>
+        <div class="top-btn" id="tb-menu"><img src="{{asset:assets/ui/237cff1d0f15.png}}" alt=""></div>
+      </div>
+
+      <!-- 左下摇杆（推到底即全速，不需要额外加速键） -->
+      <div class="joystick touch-node" id="joystick"><div class="knob" id="knob"></div></div>
+
+      <!-- 右侧动作按钮：跳跃 / 潜行 / 采集 / 放置 -->
+      <div class="touch-btn touch-node" id="tb-jump" style="right:56px; bottom:196px;"><img src="{{asset:assets/ui/6b519e855e6e.png}}" alt=""></div>
+      <div class="touch-btn touch-node" id="tb-sneak" style="right:56px; bottom:86px;"><img src="{{asset:assets/ui/0d83cdf46feb.png}}" alt=""></div>
+      <div class="touch-btn touch-node" id="tb-attack" style="right:168px; bottom:141px;"><img src="{{asset:assets/ui/ad8ffbe6d924.png}}" alt=""></div>
+      <div class="touch-btn small touch-node" id="tb-use" style="right:262px; bottom:141px;"><img src="{{asset:assets/ui/b3e2d6933adf.png}}" alt=""></div>
+
+    </div>
+
+    <!-- 底部快捷栏 9 格 + 最右侧「…」背包按钮（桌面/触屏都要显示，故置于 touch-controls 之外） -->
+    <div class="hotbar" id="hotbar">
+      <div class="hot-dots" id="hot-dots"><img src="{{asset:assets/ui/27692a5da3f2.png}}" alt=""></div>
+    </div>
+
+    <!-- ---------- 聊天界面：旧版经典 UI 样式 ---------- -->
+    <div class="chat-screen ore-anim" id="chat-screen">
+      <button class="mc-btn chat-back" id="chat-back">&lt; 退出</button>
+      <button class="mc-btn chat-hide" id="chat-hide">HIDE</button>
+      <div class="chat-panel"><div class="chat-list" id="chat-list"></div></div>
+      <div class="chat-input-bar">
+        <input class="chat-input" id="chat-input" maxlength="80" placeholder="TYPE A MESSAGE">
+        <button class="mc-btn chat-send" id="chat-send">SEND</button>
+      </div>
+    </div>
+
+    <!-- ---------- 背包：拉高 Pocket UI 骨架 + 原版配色 + 官方顺序标签 ---------- -->
+    <div class="inv-screen ore-anim" id="inv-screen" data-view="creative">
+      <div class="inv-tabs">
+        <!-- 左：4 个创造分类（建筑/装备/物品/自然），用材质包官方图标 -->
+        <div class="group">
+          <div class="inv-tab" data-itab="construction" title="建筑"><img src="{{asset:assets/ui/a4b81e62ff2f.png}}" alt=""></div>
+          <div class="inv-tab" data-itab="equipment" title="装备"><img src="{{asset:assets/ui/fd8204cbe75e.png}}" alt=""></div>
+          <div class="inv-tab" data-itab="items" title="物品"><img src="{{asset:assets/ui/0e5fa89d30b8.png}}" alt=""></div>
+          <div class="inv-tab" data-itab="nature" title="自然"><img src="{{asset:assets/ui/ac4f3ec9ccd1.png}}" alt=""></div>
+          <div class="inv-tab all-tab sel" data-itab="all" title="全部"><img src="{{asset:assets/ui/485387c0b472.png}}" alt=""></div>
+        </div>
+        <!-- 右：绿书(全屏创造) → 绿橙(创造+生存) → 箱子(仅生存) → ? / × -->
+        <div class="group">
+          <div class="inv-tab view sel" data-view="creative" title="全屏显示创造分类界面"><img src="{{asset:assets/ui/e0765133a2fe.png}}" alt=""></div>
+          <div class="inv-tab view" data-view="both" title="显示创造分类界面和生存模式物品栏"><img src="{{asset:assets/ui/ff00e92ee92b.png}}" alt=""></div>
+          <div class="inv-tab view" data-view="survival" title="仅显示生存模式物品栏"><img src="{{asset:assets/ui/c2f461bef98b.png}}" alt=""></div>
+          <div class="inv-tab small" id="inv-help" title="提示"><img src="{{asset:assets/ui/6db932666954.png}}" alt=""></div>
+          <div class="inv-tab small" id="inv-close" title="关闭"><img src="{{asset:assets/ui/94f1439e3057.png}}" alt=""></div>
+        </div>
+      </div>
+      <div class="inv-panel">
+        <div class="inv-title">全部</div>
+        <div class="inv-creative">
+          <div class="inv-search">
+            <img src="{{asset:assets/ui/485387c0b472.png}}" alt="">
+            <input id="inv-search-input" maxlength="30" placeholder="搜索物品">
+          </div>
+          <div class="inv-grid" id="inv-grid"></div>
+          <div class="inv-empty-hint" id="inv-empty-hint">此分类没有物品</div>
+          <div class="inv-scroll"></div>
+        </div>
+        <div class="inv-survival">
+          <div class="inv-player-box">
+            <img src="{{asset:assets/ui/496db69536e6.png}}" alt="">
+            <div class="inv-player-name">Steve</div>
+          </div>
+          <div class="inv-armor" id="inv-armor"></div>
+          <div class="inv-craft">
+            <div class="inv-craft-title">CRAFTING</div>
+            <div class="inv-craft-grid" id="inv-craft-grid"></div>
+          </div>
+          <div class="inv-storage">
+            <div class="inv-storage-title">INVENTORY</div>
+            <div class="inv-storage-grid" id="inv-storage"></div>
+          </div>
+        </div>
+      </div>
+      <div class="inv-hotbar" id="inv-hotbar"></div>
+    </div>
+  </div>
+</div>
+
+<!-- three.js UMD（内嵌，离线可跑） -->
+<script><!-- @include js/vendor/three.js --></script>
+<script><!-- @include js/ui/player-model.js --></script>
+<script><!-- @include js/app-1.js --></script>
+<script><!-- @include js/app-1-2.js --></script>
+
+<script><!-- @include js/app-1-2-3.js --></script>
+
+<script><!-- @include js/app-1-2-3-4.js --></script>
+<script><!-- @include js/app-1-2-3-4-5.js --></script>
+
+<style id="ore-skin"><!-- @include css/style-10718260.css --></style>
+</body>
+</html>

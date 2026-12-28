@@ -1,0 +1,1258 @@
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  [hidden] { display:none !important; }
+
+  /* 短摁即深压：pointerdown 加 .pressed，保底显示 170ms，不依赖长按/:active */
+  .pressed {
+    translate:0 3px !important;
+    transition:filter .05s linear !important;
+    filter:brightness(.76) saturate(.86) !important;
+    box-shadow:inset 0 3px 0 rgba(0,0,0,.34), inset 0 -1px 0 rgba(0,0,0,.26) !important;
+    border-bottom-width:1px !important;
+  }
+
+  /* 基岩版转场：颜色慢慢显现 + 从左往右进；慢慢褪去 + 从右往左出 */
+  @keyframes oreIn {
+    from { opacity:0; translate:-72px 0; filter:brightness(.42) saturate(.35); }
+    60%  { opacity:1; }
+    to   { opacity:1; translate:0 0; filter:brightness(1) saturate(1); }
+  }
+  @keyframes oreOut {
+    from { opacity:1; translate:0 0; filter:brightness(1) saturate(1); }
+    to   { opacity:0; translate:-72px 0; filter:brightness(.42) saturate(.35); }
+  }
+  .ore-anim.open    { animation:oreIn .34s cubic-bezier(.2,.8,.2,1) both; }
+  .ore-anim.closing { animation:oreOut .28s cubic-bezier(.5,0,.8,.4) both; }
+  /* 启动画面：Mojang Studios 红底白 logo，点击后淡出到主菜单 */
+  #splash {
+    position:absolute; inset:0; z-index:200;
+    background:#ff3b3b url("{{asset:assets/ui/f834c856f87d.jpg}}") center center / cover no-repeat;
+    opacity:1; transition:opacity .55s ease;
+    image-rendering:auto; cursor:pointer;
+  }
+  #splash.hide { opacity:0; pointer-events:none; }
+  #splash.gone { display:none; }
+  /* 红屏底部：一行小字，显一会灭一会地淡入淡出 */
+  #splash-hint {
+    position:absolute; left:50%; bottom:54px; transform:translateX(-50%);
+    white-space:nowrap; pointer-events:none;
+    font-family:"Minecraft Seven v2", var(--localeSpecificNotoSansFonts), "WenQuanYi Micro Hei", sans-serif;
+    font-size:15px; letter-spacing:2px; color:rgba(255,255,255,.92);
+    text-shadow:0 1px 2px rgba(0,0,0,.35);
+    -webkit-font-smoothing:none; font-smooth:never;
+    animation:splashHintBlink 1.8s ease-in-out infinite;
+  }
+  @keyframes splashHintBlink {
+    0%, 8%   { opacity:0; }
+    28%, 62% { opacity:.92; }
+    86%, 100%{ opacity:0; }
+  }
+
+  html, body { width:100%; height:100%; overflow:hidden; background:#05070c; }
+  body { font-family: "Minecraft Seven v2", var(--localeSpecificNotoSansFonts), "Courier New", monospace; -webkit-tap-highlight-color:transparent; }
+  /* 官方 Ore UI 字体（ore-ui/fonts 原文件内嵌），中文走官方 Noto Sans SC 子集 */
+  @font-face {
+    font-family: "Minecraft Seven v2"; font-style:normal; font-weight:400; font-display:block;
+    src: url("{{asset:assets/fonts/3c9f8df420eb.otf}}") format("opentype");
+  }
+  @font-face {
+    font-family: "Minecraft Ten v2"; font-style:normal; font-weight:400; font-display:block;
+    src: url("{{asset:assets/fonts/78a4c657fb45.otf}}") format("opentype");
+  }
+  @font-face {
+    font-family: "Minecraft Five v2"; font-style:normal; font-weight:400; font-display:block;
+    src: url("{{asset:assets/fonts/fdb0ed256cd7.otf}}") format("opentype");
+  }
+  @font-face {
+    font-family: "Noto Sans SC"; font-style:normal; font-weight:400; font-display:block;
+    src: url("{{asset:assets/fonts/112d9c39414f.woff2}}") format("woff2");
+  }
+  /* 与官方 index-*.css 一致：主字体后跟 locale 专用 Noto 回退链 */
+  :root { --localeSpecificNotoSansFonts: "Noto Sans SC";
+    /* 全局字体缩放：嫌字小调大即可（1.05 = 字大 5%，界面尺寸不变），布局坐标不受影响 */
+    --font-scale: 1.05;
+    --font-min: 0px;
+  }
+  @media (pointer: coarse) { :root { --font-min: 18px; } }
+
+  #stage {
+    position:absolute; left:50%; top:50%;
+    width:1400px; height:788px;
+    transform-origin:center center;
+    overflow:hidden; isolation:isolate;
+    image-rendering:pixelated;
+  }
+  /* 移动端竖屏：配合 JS 的 rotate(90deg) 强制横屏，画布不动、不滚动、不缩放页面 */
+  @media (orientation: portrait) and (max-width: 932px) {
+    html, body { width:100%; height:100%; overflow:hidden; }
+    #stage { transform-origin:center center; }
+    body { touch-action:none; }
+  }
+
+  /* ---------- TOKEN:PANORAMA_START ---------- */
+  /* 定格静帧：单张全景直接铺满，不做镜像拼接、不滚动 */
+  .panorama {
+    position:absolute; inset:0;
+    background-image:url("{{asset:assets/ui/6c82d7cd202a.jpg}}");
+    background-repeat:no-repeat;
+    background-size:1400px 788px;   /* 单帧 1920×1080 等比铺满设计稿 */
+    background-position:center center;
+  }
+  /* ---------- TOKEN:PANORAMA_END ---------- */
+
+  /* 原版主菜单会压暗全景，让 UI 可读；中间远景保留较亮 */
+  .vignette {
+    position:absolute; inset:0; pointer-events:none;
+    background:
+      radial-gradient(ellipse 68% 88% at 52% 44%, transparent 26%, rgba(6,10,20,.46) 100%),
+      linear-gradient(90deg, rgba(6,10,20,.58) 0%, rgba(6,10,20,.14) 44%, rgba(6,10,20,.30) 100%),
+      linear-gradient(180deg, rgba(6,10,20,.34), transparent 24%, transparent 76%, rgba(6,10,20,.42));
+  }
+
+  /* ---------- 右上角图标组 ---------- */
+  .icon-btn {
+    position:absolute; height:67px; border:0; padding:0; background:none;
+    cursor:pointer; transition:filter .12s ease, transform .06s ease;
+    image-rendering:pixelated;
+  }
+  .icon-btn img { width:100%; height:100%; display:block; image-rendering:pixelated; }
+  .icon-btn:hover { filter:brightness(1.16); }
+  .icon-btn:active { translate:0 3px; }
+  #btn-settings { left:1034px; top:36px; width:66px; }
+  #btn-inbox    { left:1110px; top:36px; width:67px; }
+  #btn-social   { left:1190px; top:36px; width:172px; }
+  /* 括号由实机图标提供，中间数字是官方 Minecraft 字体渲染出的硬边点阵 */
+  #btn-social .social-count, .social-icon-wrap .social-count {
+    position:absolute; left:104px; top:22px; width:14px; height:14px;
+    image-rendering:pixelated; pointer-events:none;
+  }
+
+  /* 玩家名牌：随当前角色名同步，像素风白字＋黑描边 */
+  .nameplate {
+    position:absolute; left:995px; top:215px; height:29px;
+    pointer-events:none; white-space:nowrap;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), "WenQuanYi Micro Hei", sans-serif;
+    font-size:max(calc(18px * var(--font-scale)), var(--font-min)); line-height:29px; color:#fff;
+    text-shadow:-1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 2px 2px 3px rgba(0,0,0,.65);
+  }
+
+  /* ---------- TOKEN:PLAYER_MODEL_START ---------- */
+  /* 真 3D 可旋转 Steve：three.js WebGL 方块人 + 64×64 skin UV 映射 */
+  .player-slot {
+    position:absolute; left:920px; top:205px; width:260px; height:470px;
+    cursor:grab; touch-action:none; z-index:2;
+  }
+  .player-slot:active { cursor:grabbing; }
+  .player-slot canvas { width:100%; height:100%; display:block; }
+  .player-slot.sprite-mode canvas { display:none; }
+  .player-slot .sprite {
+    display:none; position:absolute; inset:0; width:100%; height:100%;
+    object-fit:contain; image-rendering:pixelated;
+  }
+  .player-slot.sprite-mode .sprite { display:block; }
+  /* ---------- TOKEN:PLAYER_MODEL_END ---------- */
+
+  /* ---------- 左侧主按钮列 ---------- */
+  .menu {
+    position:absolute; left:152px; top:275px; width:434px;
+    display:flex; flex-direction:column; gap:17px;
+  }
+  .btn {
+    position:relative; width:434px; height:64px; border:0; padding:0;
+    cursor:pointer; image-rendering:pixelated;
+    border:2px solid rgba(0,0,0,.55);
+    box-shadow: inset 0 -6px 0 var(--edge);
+    transition:filter .12s ease, transform .06s ease;
+  }
+  .btn img.label { position:absolute; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+  .btn:hover { filter:brightness(1.14); }
+  .btn:active { translate:0 3px; box-shadow: inset 0 -3px 0 var(--edge); }
+  .btn:focus-visible { outline:3px solid #fff; outline-offset:2px; }
+  #btn-play      { background:#3c8526; --edge:#1a4d0e; }
+  #btn-realms    { background:#7445e6; --edge:#4d1ba9; }
+  #btn-market    { background:#000; }
+  #btn-dressing  { background:#d1d3d7; --edge:#555557; }
+
+  /* 向下滚动提示：官方 Minecraft 字体 + 点阵像素箭头 */
+  .scroll-hint {
+    position:absolute; left:50%; bottom:18px; transform:translateX(-50%);
+    display:flex; align-items:center; gap:9px;
+    font-family:"Minecraft Seven v2", var(--localeSpecificNotoSansFonts), monospace; font-size:max(calc(9px * var(--font-scale)), var(--font-min)); letter-spacing:1px;
+    -webkit-font-smoothing:none; font-smooth:never;
+    color:rgba(255,255,255,.62);
+    cursor:pointer; user-select:none; text-shadow:0 2px 0 #000;
+    animation:bob 2.2s ease-in-out infinite;
+  }
+  .scroll-hint .arrow {
+    width:14px; height:8px; flex:none;
+    background-image:url("{{asset:assets/ui/85660bfaf303.png}}");
+    background-size:100% 100%; image-rendering:pixelated;
+    opacity:.62;
+  }
+  @keyframes bob { 0%,100%{ transform:translate(-50%,0); } 50%{ transform:translate(-50%,6px); } }
+
+  /* 滚动后的内容货架：最近世界 / Realms / 服务器 / 市场 */
+  .shelf {
+    position:absolute; left:0; right:0; bottom:0; height:440px;
+    background:linear-gradient(180deg, rgba(8,12,22,.72), rgba(8,12,22,.94));
+    border-top:2px solid rgba(255,255,255,.14);
+    transform:translateY(100%); transition:transform .32s cubic-bezier(.2,.8,.2,1);
+    padding:26px 152px; z-index:5;
+  }
+  .shelf.open { transform:translateY(0); }
+  /* 向下滚动后主菜单元素滚出画面，只留全景与货架 */
+  #stage.shelf-open .icon-btn,
+  #stage.shelf-open .nameplate,
+  #stage.shelf-open .player-slot,
+  #stage.shelf-open .menu,
+  #stage.shelf-open .scroll-hint { display:none; }
+  .shelf h2 { font-size:max(calc(13px * var(--font-scale)), var(--font-min)); color:#fff; margin-bottom:18px; letter-spacing:1px; }
+  .cards { display:flex; gap:16px; }
+  .card {
+    width:200px; height:150px; flex:none;
+    background:linear-gradient(160deg,#2c3f5c,#16202f);
+    border:2px solid rgba(255,255,255,.25);
+    box-shadow: inset 0 -6px 0 rgba(0,0,0,.45);
+    padding:0; color:#fff; font-size:max(calc(9px * var(--font-scale)), var(--font-min)); line-height:1.9;
+    display:flex; flex-direction:column; justify-content:flex-start;
+    overflow:hidden; cursor:pointer; transition:filter .12s;
+  }
+  .card:hover { filter:brightness(1.2); }
+  .card .thumb { width:100%; height:96px; object-fit:cover; display:block; image-rendering:pixelated;
+    border-bottom:1px solid rgba(255,255,255,.18); }
+  .card .cap { flex:1; display:flex; flex-direction:column; justify-content:flex-end; padding:6px 12px 10px; }
+  .card.world  { background:linear-gradient(160deg,#3d6b45,#16251a); }
+  .card.realm  { background:linear-gradient(160deg,#5a34a8,#241247); }
+  .card.market { background:linear-gradient(160deg,#a8752e,#3a2510); }
+  .card .badge { font-size:max(calc(8px * var(--font-scale)), var(--font-min)); color:#ffe27a; }
+  .shelf-close {
+    position:absolute; right:152px; top:22px; background:none; border:0;
+    color:rgba(255,255,255,.6); font-size:max(calc(12px * var(--font-scale)), var(--font-min)); cursor:pointer;
+  }
+
+  /* 点击反馈 */
+  .toast {
+    position:absolute; left:50%; bottom:60px; transform:translate(-50%,12px);
+    background:rgba(8,12,20,.9); color:#fff; border:2px solid rgba(255,255,255,.35);
+    padding:12px 20px; font-size:max(calc(10px * var(--font-scale)), var(--font-min)); letter-spacing:1px;
+    opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; z-index:9;
+  }
+  .toast.show { opacity:1; transform:translate(-50%,0); }
+
+  /* ---------- 收件箱（Ore UI Inbox，参照 26.x 实机界面） ---------- */
+  .inbox-screen {
+    position:absolute; inset:0; z-index:8; display:none;
+    background:rgba(8,10,16,.30);
+    font-family:"Segoe UI","Noto Sans",Arial,sans-serif;
+  }
+  .inbox-screen.open { display:block; }
+  /* 实机里进收件箱后主菜单 UI 全部收起，只留全景 */
+  #stage.inbox-open .icon-btn,
+  #stage.inbox-open .nameplate,
+  #stage.inbox-open .player-slot,
+  #stage.inbox-open .menu,
+  #stage.inbox-open .scroll-hint,
+  #stage.inbox-open .shelf { display:none; }
+  .inbox-topbar {
+    position:absolute; left:0; top:0; width:1400px; height:56px;
+    background:#eef0f2; border-bottom:2px solid #b9bcc2;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .inbox-topbar h1 { font-size:max(calc(20px * var(--font-scale)), var(--font-min)); letter-spacing:2px; color:#1c1c1e; font-weight:700; }
+  .inbar-btn {
+    position:absolute; top:13px; height:30px; background:none; border:0;
+    padding:0; cursor:pointer;
+  }
+  .inbar-btn img { width:100%; height:100%; image-rendering:pixelated; }
+  #inbox-back { left:20px; width:20px; }
+  #inbox-settings { right:22px; width:29px; }
+  .inbar-btn:hover { filter:brightness(.7); }
+
+  .inbox-nav {
+    position:absolute; left:144px; top:68px; width:324px; height:362px;
+    background:rgba(45,45,49,.95); border:2px solid #1b1b20;
+  }
+  .inbox-tab {
+    display:flex; align-items:center; gap:18px; height:62px; padding:0 20px;
+    color:#ececf0; font-size:max(calc(22px * var(--font-scale)), var(--font-min)); cursor:pointer;
+    border-bottom:1px solid rgba(255,255,255,.06);
+  }
+  .inbox-tab:hover { background:rgba(255,255,255,.07); }
+  .inbox-tab.selected {
+    background:rgba(72,72,78,.95);
+    border-top:1px solid rgba(255,255,255,.18);
+    border-bottom:1px solid rgba(255,255,255,.18);
+  }
+  .inbox-tab img { width:33px; height:33px; flex:none; image-rendering:pixelated; }
+  .inbox-tab .badge {
+    margin-left:auto; width:30px; height:30px; flex:none;
+    background:#ff5b63; color:#141414; font-size:max(calc(19px * var(--font-scale)), var(--font-min));
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  .inbox-list {
+    position:absolute; left:481px; top:85px; width:760px;
+  }
+  .inbox-group-label {
+    display:inline-block; background:#3a3a40; color:#e8e8ec;
+    font-size:max(calc(18px * var(--font-scale)), var(--font-min)); padding:3px 14px 5px; margin-bottom:6px;
+  }
+  .inbox-group-label.history { margin-top:10px; }
+  .inbox-row {
+    display:flex; align-items:stretch; height:72px;
+    background:rgba(58,58,62,.94); border:1px solid #242428;
+    margin-bottom:2px; cursor:pointer;
+  }
+  .inbox-row:hover { background:rgba(76,76,82,.96); }
+  .inbox-row .body { flex:1; display:flex; align-items:center; padding:0 20px; gap:13px; min-width:0; }
+  .inbox-row .dot { width:11px; height:11px; flex:none; background:#ff5b63; margin-top:-22px; }
+  .inbox-row .text { flex:1; min-width:0; }
+  .inbox-row .title { font-size:max(calc(24px * var(--font-scale)), var(--font-min)); color:#e9e9ed; line-height:1.35; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .inbox-row .from { font-size:max(calc(18px * var(--font-scale)), var(--font-min)); color:#b6b6bc; }
+  .inbox-row .date { font-size:max(calc(21px * var(--font-scale)), var(--font-min)); color:#d2d2d6; flex:none; }
+  .inbox-row .del {
+    width:90px; flex:none; border-left:1px solid #242428;
+    background:rgba(52,52,56,.9);
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px;
+  }
+  .inbox-row .del:hover { background:rgba(96,96,102,.95); }
+  .inbox-row .del img { width:26px; height:28px; image-rendering:pixelated; }
+  .inbox-row .del span { font-size:max(calc(15px * var(--font-scale)), var(--font-min)); color:#e0e0e4; }
+  .inbox-scrollbar {
+    position:absolute; left:1251px; top:85px; width:8px; height:240px;
+    background:rgba(255,255,255,.88);
+  }
+  .inbox-empty { font-size:max(calc(19px * var(--font-scale)), var(--font-min)); color:rgba(255,255,255,.45); padding:0 4px; }
+
+  /* 邮件详情 */
+  .inbox-detail {
+    position:absolute; left:481px; top:85px; width:760px; height:690px;
+    background:rgba(38,38,42,.97); border:1px solid #242428;
+    display:none; overflow:hidden;
+  }
+  .inbox-detail.open { display:block; }
+  .inbox-detail .dhead {
+    height:54px; display:flex; align-items:center; gap:12px; padding:0 18px;
+    border-bottom:1px solid rgba(255,255,255,.12);
+  }
+  .inbox-detail .dhead img { width:15px; height:24px; image-rendering:pixelated; filter:invert(1); }
+  .inbox-detail .dhead button {
+    background:none; border:0; color:#ececf0; font-size:max(calc(19px * var(--font-scale)), var(--font-min));
+    cursor:pointer; display:flex; align-items:center; gap:10px; padding:0;
+  }
+  .inbox-detail .hero {
+    width:100%; height:290px; object-fit:cover; object-position:center 40%;
+    display:block; image-rendering:pixelated;
+    border-bottom:1px solid rgba(255,255,255,.12);
+  }
+  .inbox-detail .dbody { padding:20px 26px; color:#e2e2e6; }
+  .inbox-detail h2 { font-size:max(calc(26px * var(--font-scale)), var(--font-min)); font-weight:600; margin-bottom:8px; }
+  .inbox-detail .meta { font-size:max(calc(17px * var(--font-scale)), var(--font-min)); color:#a9a9b0; margin-bottom:20px; }
+  .inbox-detail p { font-size:max(calc(20px * var(--font-scale)), var(--font-min)); line-height:1.75; color:#dcdce0; }
+
+  /* ---------- 社交抽屉（Ore UI Social / Friends drawer） ---------- */
+  .social-scrim {
+    position:absolute; inset:0; z-index:25; display:none;
+    background:rgba(6,10,20,.42);
+  }
+  .social-scrim.open { display:block; }
+  .social-drawer {
+    position:absolute; right:0; top:0; width:360px; height:788px; z-index:26;
+    background:rgba(41,41,46,.97);
+    border-left:2px solid rgba(255,255,255,.22);
+    transform:translateX(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1);
+    display:flex; flex-direction:column;
+    font-family:"Segoe UI","Noto Sans",Arial,sans-serif;
+    box-shadow:-10px 0 34px rgba(0,0,0,.45);
+  }
+  .social-drawer.open { transform:translateX(0); }
+  .social-head {
+    height:56px; flex:none; background:#eef0f2; border-bottom:2px solid #b9bcc2;
+    display:flex; align-items:center; justify-content:center; position:relative;
+  }
+  .social-head h1 { font-size:max(calc(20px * var(--font-scale)), var(--font-min)); letter-spacing:2px; color:#1c1c1e; font-weight:700; }
+  .social-head .x {
+    position:absolute; right:16px; top:12px; width:32px; height:32px;
+    background:none; border:0; color:#3a3a40; font-size:max(calc(24px * var(--font-scale)), var(--font-min)); cursor:pointer; line-height:1;
+  }
+  .social-head .x:hover { color:#000; }
+
+  .social-tabs { display:flex; height:44px; flex:none; background:#1e1e22; }
+  .social-tab {
+    flex:1; background:none; border:0; border-top:3px solid transparent;
+    color:#b9b9c0; font-size:max(calc(16px * var(--font-scale)), var(--font-min)); cursor:pointer;
+  }
+  .social-tab:hover { background:rgba(255,255,255,.06); }
+  .social-tab.selected { background:rgba(72,72,78,.95); border-top-color:#3c8526; color:#fff; }
+
+  .social-search {
+    margin:16px 18px 8px; height:42px; flex:none;
+    background:#17171b; border:1px solid #4a4a52;
+    display:flex; align-items:center; gap:10px; padding:0 12px;
+  }
+  .social-search img { width:18px; height:24px; flex:none; opacity:.75; }
+  .social-search input {
+    flex:1; background:none; border:0; outline:0; color:#e6e6ea; font-size:max(calc(17px * var(--font-scale)), var(--font-min));
+  }
+  .social-search input::placeholder { color:#8a8a92; }
+
+  .social-body { flex:1; overflow-y:auto; padding:6px 18px 16px; }
+  .social-body::-webkit-scrollbar { width:7px; }
+  .social-body::-webkit-scrollbar-thumb { background:rgba(255,255,255,.28); }
+  .social-group {
+    font-size:max(calc(15px * var(--font-scale)), var(--font-min)); color:#a9a9b0; letter-spacing:1px;
+    margin:14px 0 8px; border-bottom:1px solid rgba(255,255,255,.12); padding-bottom:5px;
+  }
+  .friend-row {
+    display:flex; align-items:center; gap:11px; height:58px;
+    background:rgba(58,58,63,.94); border:1px solid #26262b;
+    margin-bottom:4px; padding:0 9px; cursor:pointer;
+  }
+  .friend-row:hover { background:rgba(78,78,84,.96); }
+  .friend-row img.face { width:40px; height:40px; flex:none; image-rendering:pixelated; border:1px solid #1a1a1e; }
+  .friend-row .who { flex:1; min-width:0; }
+  .friend-row .gt { font-size:max(calc(17px * var(--font-scale)), var(--font-min)); color:#ececf0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .friend-row .act { font-size:max(calc(14px * var(--font-scale)), var(--font-min)); color:#a9a9b0; margin-top:2px; }
+  /* 在线/离线状态：像素方块点阵，不用圆 */
+  .friend-row .status { width:12px; height:12px; flex:none; image-rendering:pixelated; }
+  .social-empty {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    height:230px; gap:16px; color:#a9a9b0; font-size:max(calc(16px * var(--font-scale)), var(--font-min)); text-align:center; line-height:1.7;
+  }
+  .social-empty .create {
+    border:0; cursor:pointer; background:#3c8526; color:#fff; font-size:max(calc(16px * var(--font-scale)), var(--font-min));
+    padding:11px 20px; border-bottom:4px solid #1a4d0e;
+  }
+  .social-empty .create:hover { filter:brightness(1.16); }
+  .social-foot {
+    flex:none; padding:11px 18px 15px; font-size:max(calc(13px * var(--font-scale)), var(--font-min)); color:#85858d;
+    border-top:1px solid rgba(255,255,255,.10); text-align:center;
+  }
+  .social-foot u { color:#b9b9c0; }
+
+  /* ---------- Ore UI：Play 屏幕 / 创建世界 / 加载（统一像素字体） ---------- */
+  .ore-screen {
+    position:absolute; inset:0; z-index:20; display:none;
+    flex-direction:column;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace;
+    -webkit-font-smoothing:none; font-smooth:never;
+    background:#101216; color:#e8e8ec;
+  }
+  .ore-screen.open { display:flex; }
+  .ore-screen img { image-rendering:pixelated; }
+  .ore-topbar {
+    height:56px; flex:none; background:#eceef1; border-bottom:2px solid #b7bac1;
+    display:flex; align-items:center; justify-content:center; position:relative; color:#1c1c1e;
+  }
+  .ore-topbar h1 { font-size:max(calc(15px * var(--font-scale)), var(--font-min)); letter-spacing:2px; }
+  .ore-back {
+    position:absolute; left:18px; top:12px; width:34px; height:32px;
+    background:none; border:0; cursor:pointer;
+  }
+  .ore-back img { width:15px; height:24px; }
+  .ore-back:hover { filter:brightness(.6); }
+  /* Play 顶栏直接套主菜单那个好友图标（含像素数字） */
+  .ore-social {
+    position:absolute; right:16px; top:5px; width:112px; height:44px;
+    background:none; border:0; cursor:pointer; padding:0;
+  }
+  .ore-social:hover { filter:brightness(.8); }
+  .social-icon-wrap {
+    position:absolute; right:0; top:0; width:172px; height:67px;
+    transform:scale(.58); transform-origin:top right;
+  }
+  .social-icon-wrap > img:first-child { display:block; width:172px; height:67px; image-rendering:pixelated; }
+
+  /* Play 屏幕 */
+  .play-tabs { height:56px; flex:none; display:flex; background:#2a2a2f; border-bottom:2px solid #17171b; }
+  .play-tab {
+    flex:1; background:#303036; border:0; border-right:2px solid #17171b;
+    color:#c8c8ce; font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; font-size:max(calc(9px * var(--font-scale)), var(--font-min));
+    display:flex; align-items:center; justify-content:center; gap:12px; cursor:pointer;
+  }
+  .play-tab.selected { background:#3f3f46; color:#fff; border-bottom:3px solid #3c8526; }
+  .play-tab:hover { filter:brightness(1.15); }
+  .play-tab img { width:20px; height:20px; }
+  .play-tools {
+    height:60px; flex:none; display:flex; align-items:center; gap:10px; padding:0 20px;
+    background:#222228;
+  }
+  .grid-toggle {
+    width:48px; height:42px; flex:none; background:#3a3a40; border:1px solid #1a1a1e;
+    border-bottom:3px solid #151519; cursor:pointer;
+  }
+  .grid-toggle img { width:12px; height:12px; }
+  .grid-toggle:hover { filter:brightness(1.2); }
+  .ore-btn {
+    height:44px; border:0; cursor:pointer; font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace;
+    font-size:max(calc(9px * var(--font-scale)), var(--font-min)); display:flex; align-items:center; justify-content:center; gap:10px;
+    border-bottom:4px solid rgba(0,0,0,.45);
+  }
+  .ore-btn img { width:18px; height:18px; image-rendering:pixelated; }
+  .ore-btn:hover { filter:brightness(1.14); }
+  .ore-btn:active { translate:0 2px; border-bottom-width:2px; }
+  .ore-btn.green { background:#3c8526; color:#fff; }
+  .ore-btn.gray  { background:#d9dbe0; color:#1c1c1e; border-bottom-color:#9a9ca3; }
+  .ore-btn.purple{ background:#7445e6; color:#fff; }
+  #play-create  { width:310px; }
+  #play-import  { width:220px; }
+  .play-grid {
+    flex:none; height:498px; display:grid; grid-template-columns:repeat(3,1fr);
+    grid-auto-rows:230px; gap:10px; padding:14px 20px; overflow:hidden;
+    align-content:start;
+  }
+  .play-pager {
+    flex:1; display:flex; align-items:flex-start; justify-content:center; padding-top:20px;
+    font-size:max(calc(8px * var(--font-scale)), var(--font-min)); color:#a9a9b0;
+  }
+  .play-empty {
+    flex:1; display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:26px; text-align:center; color:#d6d6dc;
+  }
+  .play-empty.show { display:flex; }
+  .play-empty .big { font-size:max(calc(13px * var(--font-scale)), var(--font-min)); letter-spacing:1px; color:#ececf0; }
+  .play-empty .small { font-size:max(calc(7px * var(--font-scale)), var(--font-min)); line-height:2.2; color:#a9a9b0; }
+  .world-card {
+    position:relative; background:#3a3a40; border:2px solid #1b1b20; cursor:pointer;
+    box-shadow:inset 0 -5px 0 rgba(0,0,0,.35); overflow:hidden;
+  }
+  .world-card:hover { filter:brightness(1.14); }
+  .world-card > .thumb { width:100%; height:150px; object-fit:cover; display:block; image-rendering:auto; }
+  .world-card .tag {
+    position:absolute; left:0; top:0; font-size:max(calc(6px * var(--font-scale)), var(--font-min)); padding:4px 6px; color:#1c1c1e;
+    background:#c9e265;
+  }
+  .world-card .tag.blue { background:#a9c6ee; }
+  .world-card .tag.red  { background:#f06a6a; color:#fff; }
+  .world-card .fav { position:absolute; right:8px; top:8px; width:14px; height:14px; }
+  .world-card .mode {
+    position:absolute; left:0; top:136px; font-size:max(calc(6px * var(--font-scale)), var(--font-min)); padding:4px 7px;
+    background:#2b2b30; color:#e2e2e6;
+  }
+  .world-card .info { position:relative; height:76px; padding:9px 12px; }
+  .world-card .info .name { font-size:max(calc(8px * var(--font-scale)), var(--font-min)); color:#f0f0f3; }
+  .world-card .info .sub { font-size:max(calc(6px * var(--font-scale)), var(--font-min)); color:#aaaab2; margin-top:9px; }
+  .world-card .info .players { position:absolute; right:46px; bottom:12px; font-size:max(calc(6px * var(--font-scale)), var(--font-min)); color:#cfcfd5; }
+  .world-card .edit {
+    position:absolute; right:7px; bottom:7px; width:32px; height:32px;
+    background:#4a4a51; border:1px solid #212127; cursor:pointer;
+  }
+  .world-card .edit img { width:14px; height:14px; }
+  .world-card .edit:hover { filter:brightness(1.3); }
+  .ore-scrollbar {
+    position:absolute; right:6px; top:172px; bottom:14px; width:8px;
+    background:rgba(255,255,255,.10);
+  }
+  .ore-scrollbar .thumb { width:8px; height:180px; background:rgba(255,255,255,.42); }
+
+  /* 创建世界屏幕 */
+  .create-body { flex:1; display:flex; min-height:0; }
+  .create-side {
+    width:440px; flex:none; background:#2b2b2b; border-right:3px solid #eceef1;
+    overflow-y:auto; padding:18px 20px 24px;
+  }
+  .create-side::-webkit-scrollbar { width:7px; }
+  .create-side::-webkit-scrollbar-thumb { background:#8a8a92; }
+  .create-side .world-thumb { width:400px; height:210px; object-fit:cover; display:block; image-rendering:auto; }
+  .create-side .side-btn { width:400px; height:54px; margin-top:10px; font-size:max(calc(10px * var(--font-scale)), var(--font-min)); }
+  .side-tabs { margin-top:16px; border-top:2px solid #1a1a1e; }
+  .side-tab {
+    height:52px; display:flex; align-items:center; gap:14px; padding:0 12px;
+    font-size:max(calc(9px * var(--font-scale)), var(--font-min)); color:#dcdce0; cursor:pointer; border-bottom:1px solid #1f1f23;
+  }
+  .side-tab img { width:20px; height:20px; flex:none; }
+  .side-tab:hover { background:#3a3a40; }
+  .side-tab.selected { background:#484850; border-left:4px solid #3c8526; padding-left:8px; }
+  .create-settings { flex:1; background:#444448; overflow-y:auto; }
+  .create-settings::-webkit-scrollbar { width:9px; }
+  .create-settings::-webkit-scrollbar-thumb { background:#b0b0b8; }
+  .setting-row { padding:22px 30px; border-bottom:2px solid #333338; }
+  .setting-label { font-size:max(calc(10px * var(--font-scale)), var(--font-min)); color:#f0f0f3; margin-bottom:14px; }
+  .setting-input {
+    width:100%; height:46px; background:#242428; border:1px solid #19191d;
+    color:#eaeaf0; font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; font-size:max(calc(9px * var(--font-scale)), var(--font-min));
+    padding:0 14px; outline:0;
+  }
+  .setting-input:focus { border-color:#3c8526; }
+  .seg { display:flex; height:46px; }
+  .seg button {
+    flex:1; border:0; border-right:2px solid #242428; cursor:pointer;
+    background:#d9dbe0; color:#1c1c1e; font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; font-size:max(calc(8px * var(--font-scale)), var(--font-min));
+    border-bottom:4px solid #9a9ca3;
+  }
+  .seg button:last-child { border-right:0; }
+  .seg button.on { background:#3c8526; color:#fff; border-bottom-color:#1a4d0e; }
+  .seg button:hover { filter:brightness(1.12); }
+  .setting-desc { font-size:max(calc(7px * var(--font-scale)), var(--font-min)); line-height:2; color:#c2c2c8; margin-top:14px; }
+  .toggle-row {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 0; font-size:max(calc(8px * var(--font-scale)), var(--font-min)); color:#e6e6ea;
+  }
+  .checkbox {
+    width:26px; height:26px; background:#d9dbe0; border:2px solid #1b1b20; cursor:pointer;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .checkbox img { width:14px; height:14px; }
+  .checkbox.checked img { visibility:visible; }
+  .checkbox img { visibility:hidden; }
+  .achv-warn {
+    margin:18px 30px; background:#202024; border:1px solid #151519;
+    padding:18px; text-align:center; font-size:max(calc(8px * var(--font-scale)), var(--font-min)); line-height:2; color:#e2e2e6;
+  }
+  .achv-warn u { color:#fff; cursor:pointer; }
+
+  /* 基岩版世界加载屏：菜单全景为底、顶部状态、中间经验条、加载提示 */
+  .loading-screen {
+    position:absolute; inset:0; z-index:40; display:none;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; color:#e8e8ec;
+    background-image:url("{{asset:assets/ui/6c82d7cd202a.jpg}}");
+    background-size:1400px 788px; background-position:center center;
+  }
+  .loading-screen.open { display:block; }
+  .load-dim { position:absolute; inset:0; background:rgba(8,10,14,.72); }
+  .load-logo {
+    position:absolute; left:50%; top:22px; transform:translateX(-50%);
+    width:480px; height:auto; display:block;
+  }
+  .load-status {
+    position:absolute; left:0; right:0; top:122px; text-align:center;
+    font-size:max(calc(11px * var(--font-scale)), var(--font-min)); letter-spacing:1px; color:#e6e6ea;
+  }
+  .load-panel {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:660px; padding:34px 30px 26px; text-align:center;
+    background:rgba(28,28,32,.90); border:3px solid #b9bcc2;
+    box-shadow:inset 0 0 0 2px #4a4a50, 0 10px 40px rgba(0,0,0,.55);
+  }
+  .load-title { font-size:max(calc(12px * var(--font-scale)), var(--font-min)); letter-spacing:1px; color:#f0f0f3; margin-bottom:18px; }
+  .load-stage { font-size:max(calc(8px * var(--font-scale)), var(--font-min)); color:#bcbcc4; margin-bottom:26px; }
+  .xp-wrap { display:flex; align-items:center; gap:14px; }
+  .xp-bar {
+    flex:1; height:18px; background:#17220f; border:2px solid #0a1007;
+    box-shadow:inset 0 0 0 1px #2c3d1c; overflow:hidden;
+  }
+  .xp-fill {
+    height:100%; width:0; background-color:#4aa52c;
+    background-image:repeating-linear-gradient(90deg, rgba(255,255,255,.22) 0 3px, rgba(0,0,0,.18) 3px 6px);
+    box-shadow:inset 0 3px 0 rgba(150,230,110,.45), inset 0 -3px 0 rgba(0,0,0,.28);
+  }
+  .xp-num { width:52px; flex:none; font-size:max(calc(9px * var(--font-scale)), var(--font-min)); color:#c8f0a8; text-align:right; }
+  .load-tip { font-size:max(calc(7px * var(--font-scale)), var(--font-min)); line-height:2.2; color:#9ea0a8; margin-top:26px; }
+  .ore-dialog {
+    position:absolute; z-index:45; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:520px; background:#2b2b30; border:2px solid #eef0f2;
+    box-shadow:0 0 0 100vmax rgba(0,0,0,.72);
+    padding:34px 34px 30px; text-align:center; display:none;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace;
+  }
+  .ore-dialog.open { display:block; }
+  .ore-dialog .dlg-title { font-size:max(calc(11px * var(--font-scale)), var(--font-min)); line-height:1.8; color:#fff; margin-bottom:22px; }
+  .ore-dialog .dlg-body { font-size:max(calc(8px * var(--font-scale)), var(--font-min)); line-height:2.2; color:#c2c2c8; margin-bottom:28px; }
+  .ore-dialog .ore-btn { width:180px; margin:0 auto; font-size:max(calc(9px * var(--font-scale)), var(--font-min)); }
+
+  /* ---------- 设置：基岩版 Ore UI 深浅灰两栏 ---------- */
+  .set-screen {
+    position:absolute; inset:0; z-index:90; display:none;
+    background:#2f2f33; color:#f0f0f3;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), "Noto Sans", sans-serif;
+  }
+  .set-screen.open { display:block; }
+  .set-top {
+    position:absolute; left:0; right:0; top:0; height:56px;
+    background:#e9e9ec; border-bottom:3px solid #1b1b1e;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .set-back {
+    height:40px; margin-left:14px; padding:0 18px; border:2px solid #1f1f22;
+    background:#c9c9cf; color:#1f1f22; cursor:pointer;
+    font-family:inherit; font-size:max(calc(12px * var(--font-scale)), var(--font-min));
+  }
+  .set-title {
+    margin-right:24px; color:#2a2a2e;
+    font-size:max(calc(13px * var(--font-scale)), var(--font-min));
+  }
+  .set-side {
+    position:absolute; left:0; top:56px; bottom:0; width:40%;
+    background:#38383d; overflow-y:auto; padding:14px 16px 24px;
+    box-sizing:border-box; border-right:3px solid #1b1b1e;
+  }
+  .set-side::-webkit-scrollbar, .set-main::-webkit-scrollbar { width:9px; }
+  .set-side::-webkit-scrollbar-thumb, .set-main::-webkit-scrollbar-thumb { background:#b0b0b8; }
+  .set-group {
+    color:#fff; margin:18px 0 10px;
+    font-size:max(calc(12px * var(--font-scale)), var(--font-min));
+  }
+  .set-tab {
+    height:56px; margin-bottom:6px; padding:0 16px; box-sizing:border-box;
+    display:flex; align-items:center; background:#b9b9be; color:#1f1f22;
+    border:2px solid #1b1b1e; cursor:pointer;
+    font-size:max(calc(11px * var(--font-scale)), var(--font-min));
+  }
+  .set-tab.sel { background:#e2e2e6; box-shadow:inset 0 0 0 2px #fff; }
+  .set-main {
+    position:absolute; left:40%; right:0; top:56px; bottom:64px;
+    overflow-y:auto; padding:22px 30px 30px; box-sizing:border-box;
+  }
+  .set-h {
+    color:#fff; margin:0 0 20px;
+    font-size:max(calc(14px * var(--font-scale)), var(--font-min));
+  }
+  .set-row { margin-bottom:18px; }
+  .set-label {
+    color:#f0f0f3; margin-bottom:7px;
+    font-size:max(calc(11px * var(--font-scale)), var(--font-min));
+  }
+  .set-desc {
+    color:#c9c9ce; margin-top:6px;
+    font-size:max(calc(11px * var(--font-scale)), var(--font-min));
+  }
+  .st-btn, .st-val {
+    min-height:40px; padding:0 14px; border:2px solid #1b1b1e;
+    background:#c9c9cf; color:#1f1f22; cursor:pointer;
+    font-family:inherit; font-size:max(calc(11px * var(--font-scale)), var(--font-min));
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .st-btn:active { translate:0 2px; }
+  .st-val { min-width:210px; justify-content:space-between; }
+  .st-toggle {
+    width:40px; height:40px; border:2px solid #1b1b1e; background:#c9c9cf;
+    color:#1f1f22; cursor:pointer; font-family:inherit;
+    font-size:max(calc(11px * var(--font-scale)), var(--font-min));
+  }
+  .st-toggle.on { background:#6f9a4e; color:#fff; }
+  .st-range { width:min(420px,80%); height:26px; accent-color:#6f9a4e; cursor:pointer; }
+  .st-num {
+    display:inline-block; min-width:70px; margin-left:12px; color:#fff;
+    font-size:max(calc(10px * var(--font-scale)), var(--font-min));
+  }
+  .set-foot {
+    position:absolute; left:40%; right:0; bottom:0; height:64px;
+    background:#38383d; border-top:3px solid #1b1b1e;
+    display:flex; align-items:center; justify-content:flex-end; gap:10px; padding:0 24px;
+  }
+  .set-foot .st-btn:first-child { margin-right:auto; }
+  .set-row.disabled { opacity:.45; }
+  .set-row.disabled .st-val, .set-row.disabled .st-toggle, .set-row.disabled .st-range { pointer-events:none; }
+
+  /* ---------- 真实可玩世界（Java 版原生方块贴图 + 柏林噪声地形） ---------- */
+  .game-layer { position:absolute; inset:0; z-index:50; display:none; background:#a9ccef; }
+  .game-layer.open { display:block; }
+  #game-canvas { position:absolute; inset:0; width:1400px; height:788px; display:block; image-rendering:pixelated; }
+  /* 水下蓝色滤镜：入水淡入、出水淡出，HUD 在其上层不受影响 */
+  .water-filter {
+    position:absolute; inset:0; z-index:1; pointer-events:none;
+    background:linear-gradient(rgba(30,104,208,.36), rgba(8,52,140,.58));
+    opacity:0; transition:opacity .3s ease;
+  }
+  .water-filter.on { opacity:1; }
+  .game-hud { position:absolute; inset:0; z-index:2; pointer-events:none; font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; }
+  /* 基岩版纸娃娃：右上角实时显示当前皮肤的角色 */
+  .paper-doll {
+    position:absolute; left:20px; top:18px; width:160px; height:200px;
+    z-index:3; pointer-events:none; image-rendering:pixelated;
+  }
+  /* 官方：纸娃娃把坐标/聊天等元素往下推 */
+  .game-info { top:228px !important; }
+  #stage.inv-open .paper-doll, #stage.chat-open .paper-doll { display:none; }
+  #stage.doll-off .paper-doll { display:none; }
+  #stage.ore-screen-open .paper-doll { display:none; }
+  .crosshair {
+    position:absolute; left:50%; top:50%; width:20px; height:20px;
+    transform:translate(-50%,-50%);
+  }
+  .crosshair::before, .crosshair::after {
+    content:''; position:absolute; background:rgba(255,255,255,.92);
+    box-shadow:0 0 2px rgba(0,0,0,.7);
+  }
+  .crosshair::before { left:0; top:9px; width:20px; height:2px; }
+  .crosshair::after  { left:9px; top:0; width:2px; height:20px; }
+  .game-info {
+    position:absolute; left:20px; top:18px; font-size:max(calc(7px * var(--font-scale)), var(--font-min)); line-height:2.2;
+    color:#fff; text-shadow:0 2px 0 rgba(0,0,0,.7);
+  }
+  .game-exit {
+    position:absolute; right:18px; top:16px; pointer-events:auto;
+    height:38px; padding:0 18px; background:rgba(22,22,26,.82);
+    border:2px solid #e8e8ee; color:#fff; cursor:pointer;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; font-size:max(calc(8px * var(--font-scale)), var(--font-min));
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.4);
+  }
+  .game-exit:hover { filter:brightness(1.2); }
+  /* 触屏控制：基岩版新版触控方案（Ore UI 半透明方块按钮 + 像素图标） */
+  .touch-controls { position:absolute; inset:0; display:none; pointer-events:none; z-index:3; }
+  @media (pointer: coarse) {
+    .touch-controls { display:block; }
+    .game-exit { display:none; }           /* 桌面 MENU 按钮让位给顶部菜单键 */
+  }
+  .look-zone { position:absolute; inset:0; z-index:1; pointer-events:auto; touch-action:none; }
+  .touch-node { position:absolute; z-index:2; pointer-events:auto; touch-action:none; }
+
+  /* 左下虚拟摇杆：半透明外框 + 中心方块 */
+  .joystick {
+    left:58px; bottom:62px; width:168px; height:168px;
+    background:rgba(226,232,240,.16);
+    border:3px solid rgba(238,242,248,.62);
+    box-shadow:inset 0 0 0 6px rgba(255,255,255,.08), 0 3px 0 rgba(0,0,0,.28);
+  }
+  .knob {
+    position:absolute; left:52px; top:52px; width:58px; height:58px;
+    background:rgba(196,204,216,.62); border:3px solid rgba(238,242,248,.85);
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);
+  }
+  .joystick.active { border-color:rgba(255,255,255,.95); background:rgba(226,232,240,.26); }
+
+  /* 动作按钮：半透明深灰方块 + 像素图标，按住提亮 */
+  .touch-btn {
+    width:82px; height:82px; display:flex; align-items:center; justify-content:center;
+    background:rgba(28,32,40,.55);
+    border:3px solid rgba(226,232,240,.72);
+    box-shadow:inset 0 -6px 0 rgba(0,0,0,.32), 0 3px 0 rgba(0,0,0,.30);
+    cursor:pointer;
+  }
+  .touch-btn img { width:40px; height:40px; image-rendering:pixelated; }
+  .touch-btn.holding, .touch-btn:active {
+    background:rgba(96,110,132,.82); border-color:rgba(255,255,255,.96);
+    box-shadow:inset 0 4px 0 rgba(0,0,0,.34);
+  }
+  .touch-btn.small { width:64px; height:64px; }
+  .touch-btn.small img { width:32px; height:32px; }
+
+  /* 顶部静态按钮条 */
+  .top-bar {
+    position:absolute;
+    left:50%; top:14px; transform:translateX(-50%);
+    display:flex; gap:8px; z-index:2; pointer-events:none;
+  }
+  .top-btn {
+    width:48px; height:48px; pointer-events:auto;
+    display:flex; align-items:center; justify-content:center;
+    background:rgba(28,32,40,.68);
+    border:2px solid rgba(226,232,240,.78);
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.34);
+  }
+  .top-btn img { width:26px; height:26px; image-rendering:pixelated; }
+  .top-btn:active { background:rgba(96,110,132,.9); border-color:#fff; }
+
+  /* 底部快捷栏（9 格） */
+  .hotbar {
+    position:absolute;
+    left:50%; bottom:16px; transform:translateX(-50%);
+    display:flex; gap:4px; z-index:5; pointer-events:none;
+  }
+  .hot-slot {
+    width:44px; height:44px; pointer-events:auto;
+    background:rgba(28,32,40,.42);
+    border:2px solid rgba(210,216,226,.55);
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.26);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .hot-slot.sel { border-color:#f2f4f8; background:rgba(120,134,158,.42); }
+  .hot-slot img { width:26px; height:26px; image-rendering:pixelated; }
+
+  /* ---------- 更衣室：基岩版 Dressing Room 实机布局（My Characters） ---------- */
+  .dressing-screen {
+    position:absolute; inset:0; z-index:30; display:none;
+    font-family:"Segoe UI","Noto Sans",Arial,sans-serif;
+    background:#11131a;
+  }
+  .dressing-screen.open { display:block; }
+  #stage.dressing-open .icon-btn,
+  #stage.dressing-open .nameplate,
+  #stage.dressing-open .player-slot,
+  #stage.dressing-open .menu,
+  #stage.dressing-open .scroll-hint,
+  #stage.dressing-open .shelf { display:none; }
+  .dr-bg {
+    position:absolute; inset:0;
+    background:url("{{asset:assets/ui/6c82d7cd202a.jpg}}") center center / 1400px 788px no-repeat;
+    filter:blur(12px) brightness(1.65) saturate(.85); transform:scale(1.06);
+  }
+  .dr-shade { position:absolute; inset:0; background:rgba(0,0,0,.26); }
+
+  /* 顶栏：返回 + 标题 + Minecoins */
+  .dr-topbar {
+    position:absolute; left:0; top:0; width:1400px; height:52px;
+    background:#ececee; border-bottom:1px solid #9c9ca2;
+    display:flex; align-items:center;
+  }
+  .dr-back {
+    position:absolute; left:16px; top:13px; width:26px; height:26px;
+    background:none; border:0; padding:0; cursor:pointer;
+  }
+  .dr-back img { width:100%; height:100%; image-rendering:pixelated; }
+  .dr-back:hover { filter:brightness(.55); }
+  .dr-title { margin-left:74px; font-size:max(calc(23px * var(--font-scale)), var(--font-min)); color:#2a2a2e; letter-spacing:.4px; }
+  .dr-coins {
+    position:absolute; right:16px; top:7px; width:194px; height:38px;
+    background:#3a3a40; display:flex; align-items:center; justify-content:flex-end;
+  }
+  .dr-coin { width:22px; height:22px; image-rendering:pixelated; }
+  .dr-coin-num { color:#f2f2f4; font-size:max(calc(19px * var(--font-scale)), var(--font-min)); margin:0 14px 0 9px; }
+
+  /* 左侧栏：三横可展开，下面五个官方标签 */
+  .dr-sidebar {
+    position:absolute; left:0; top:52px; width:88px; height:736px;
+    background:#1e1e22; overflow:hidden; z-index:2; transition:width .18s ease;
+  }
+  .dr-sidebar.expanded { width:270px; }
+  .dr-hamburger {
+    position:absolute; left:24px; top:30px; width:40px; height:40px;
+    background:none; border:0; padding:0; cursor:pointer;
+  }
+  .dr-hamburger img { width:100%; height:100%; image-rendering:pixelated; }
+  .dr-tabs { position:absolute; left:0; top:128px; width:270px; }
+  .dr-tab {
+    display:flex; align-items:center; gap:20px; height:88px; width:270px;
+    padding-left:22px; box-sizing:border-box; cursor:pointer;
+    border-left:3px solid transparent;
+  }
+  .dr-tab img { width:40px; height:40px; flex:none; image-rendering:pixelated; }
+  .dr-tab .label { color:#ececf0; font-size:max(calc(19px * var(--font-scale)), var(--font-min)); white-space:nowrap; opacity:0; transition:opacity .15s; }
+  .dr-sidebar.expanded .dr-tab .label { opacity:1; }
+  .dr-tab:hover { background:rgba(255,255,255,.07); }
+  .dr-tab.sel { background:rgba(255,255,255,.13); border-left-color:#8ec86a; }
+
+  .dr-main { position:absolute; left:88px; top:52px; width:1312px; height:736px; transition:transform .18s ease; }
+  .dressing-screen.dr-wide .dr-main { transform:translateX(120px); }
+  .dr-page { position:absolute; inset:0; display:none; }
+  .dr-page.active { display:block; }
+
+  /* 我的角色：中间五个角色槽，当前角色放大，两侧箭头 */
+  .dr-slots {
+    position:absolute; left:0; top:66px; width:1312px; height:420px;
+    display:flex; align-items:flex-end; justify-content:center; gap:100px;
+  }
+  .dr-slot {
+    width:140px; height:320px; flex:none; cursor:pointer;
+    display:flex; align-items:flex-end; justify-content:center;
+  }
+  .dr-slot img { width:105px; height:210px; image-rendering:pixelated; object-fit:contain; }
+  .dr-slot.active img { width:140px; height:280px; }
+  .dr-slot.empty {
+    width:105px; height:210px; align-self:flex-end; margin-bottom:6px;
+    border:2px dashed rgba(230,230,236,.42); background:rgba(255,255,255,.05);
+  }
+  .dr-slot.empty:hover { background:rgba(255,255,255,.13); }
+  .dr-nav {
+    position:absolute; top:286px; width:58px; height:70px; padding:0;
+    background:#c9c9cc; border:2px solid #7d7d84; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dr-nav img { width:26px; height:16px; image-rendering:pixelated; }
+  .dr-nav.prev { left:484px; }
+  .dr-nav.prev img { transform:rotate(90deg); }
+  .dr-nav.next { left:822px; }
+  .dr-nav.next img { transform:rotate(-90deg); }
+  .dr-nav:hover { background:#e0e0e4; }
+  .dr-hint {
+    position:absolute; left:379px; top:625px; width:466px; height:58px;
+    background:rgba(0,0,0,.82); color:#fff; font-size:max(calc(19px * var(--font-scale)), var(--font-min));
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dr-action {
+    position:absolute; top:683px; height:53px; padding:0; cursor:pointer;
+    background:#c7c7cb; border:1px solid #8a8a90; color:#33343a; font-size:max(calc(20px * var(--font-scale)), var(--font-min));
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dr-action:hover { background:#dcdce0; }
+  .dr-edit { left:379px; width:385px; }
+  .dr-trash { left:764px; width:82px; }
+  .dr-info  { left:845px; width:82px; }
+  .dr-action img { width:30px; height:30px; image-rendering:pixelated; }
+
+  /* 其余四个标签页：按官方结构，不用假内容硬凑 */
+  .dr-panel {
+    position:absolute; left:30px; top:30px; width:430px; height:660px;
+    background:rgba(24,26,32,.90); border:1px solid rgba(220,224,232,.18);
+    color:#e6e8ec; box-sizing:border-box; overflow:hidden;
+  }
+  .dr-panel h3 { font-size:max(calc(18px * var(--font-scale)), var(--font-min)); font-weight:600; padding:18px 20px 12px; letter-spacing:.5px; }
+  .dr-group { border-top:1px solid rgba(255,255,255,.09); }
+  .dr-group-head {
+    height:54px; padding:0 20px; display:flex; align-items:center; gap:12px;
+    font-size:max(calc(18px * var(--font-scale)), var(--font-min)); cursor:pointer;
+  }
+  .dr-group-head:hover { background:rgba(255,255,255,.07); }
+  .dr-item {
+    height:48px; padding:0 20px 0 44px; display:flex; align-items:center;
+    font-size:max(calc(16px * var(--font-scale)), var(--font-min)); color:#c9cdd6; cursor:pointer;
+  }
+  .dr-item:hover, .dr-item.sel { background:rgba(255,255,255,.09); color:#fff; }
+  .dr-item img { width:26px; height:26px; image-rendering:pixelated; margin-right:12px; }
+  .dr-creator-figure {
+    position:absolute; left:760px; top:120px; width:230px; height:460px;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dr-creator-figure img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+  .dr-item-name {
+    position:absolute; left:620px; top:620px; width:510px; text-align:center;
+    color:#f0f1f4; font-size:max(calc(20px * var(--font-scale)), var(--font-min)); text-shadow:0 2px 4px #000;
+  }
+  .dr-subtabs { position:absolute; left:30px; top:30px; display:flex; gap:8px; }
+  .dr-subtab {
+    height:46px; padding:0 22px; background:rgba(40,42,48,.92); color:#d8dbe2;
+    border:1px solid rgba(220,224,232,.22); font-size:max(calc(17px * var(--font-scale)), var(--font-min)); cursor:pointer;
+  }
+  .dr-subtab.sel { background:#3c8526; border-color:#7cc45c; color:#fff; }
+  .dr-skin-grid { position:absolute; left:30px; top:100px; width:1240px; display:flex; gap:24px; flex-wrap:wrap; }
+  .dr-skin-card {
+    width:184px; height:280px; background:rgba(30,32,38,.88);
+    border:2px solid rgba(220,224,232,.24); cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:flex-end;
+    padding-bottom:14px; box-sizing:border-box;
+  }
+  .dr-skin-card:hover, .dr-skin-card.sel { border-color:#8ec86a; background:rgba(52,60,48,.92); }
+  .dr-skin-card img { width:105px; height:210px; object-fit:contain; image-rendering:pixelated; }
+  .dr-skin-card .cap { color:#e8eaf0; font-size:max(calc(16px * var(--font-scale)), var(--font-min)); margin-top:8px; }
+  .dr-import {
+    position:absolute; right:30px; top:30px; height:46px; padding:0 22px;
+    background:#3c8526; border:1px solid #7cc45c; color:#fff; font-size:max(calc(17px * var(--font-scale)), var(--font-min)); cursor:pointer;
+  }
+  .dr-empty-slots { position:absolute; left:120px; top:150px; display:flex; gap:26px; flex-wrap:wrap; }
+  .dr-empty-slot {
+    width:150px; height:150px; border:2px dashed rgba(230,230,236,.38);
+    background:rgba(255,255,255,.05); cursor:pointer;
+  }
+  .dr-empty-slot:hover { background:rgba(255,255,255,.13); }
+  .dr-cape-grid {
+    position:absolute; left:120px; top:140px; width:1180px; height:560px;
+    display:flex; gap:18px; flex-wrap:wrap; align-content:flex-start; overflow-y:auto;
+  }
+  .dr-cape-card {
+    width:150px; height:196px; background:rgba(30,32,38,.88);
+    border:2px solid rgba(220,224,232,.24); cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    color:#e8eaf0; font-size:max(calc(16px * var(--font-scale)), var(--font-min));
+  }
+  .dr-cape-card:hover, .dr-cape-card.sel { border-color:#8ec86a; background:rgba(52,60,48,.92); }
+  .dr-cape-card img { width:88px; height:130px; image-rendering:pixelated; object-fit:contain; }
+  .dr-cape-card .cap { margin-top:12px; }
+
+  .dr-center-note {
+    position:absolute; left:0; top:280px; width:1312px; text-align:center;
+    color:#eceef2; font-size:max(calc(22px * var(--font-scale)), var(--font-min)); text-shadow:0 2px 6px #000;
+  }
+
+  /* ---------- 背包：竖向窄高 + 纯中性深灰（无高光） ---------- */
+  .inv-screen {
+    position:absolute; inset:0; z-index:70; display:none;
+    background:rgba(0,0,0,.34);
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), "Noto Sans", sans-serif;
+  }
+  .inv-screen.open { display:block; }
+  #stage.inv-open .touch-controls, #stage.inv-open .hotbar { display:none !important; }
+  #stage.inv-open .game-hud { display:none; }
+
+  /* 顶部标签：左4分类 → 中间全部 → 右上三视图(绿书最前) → ? / × */
+  .inv-tabs {
+    position:absolute; left:196px; top:14px; width:1008px; height:60px;
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .inv-tabs .group { display:flex; align-items:flex-start; gap:6px; }
+  .inv-tab {
+    width:46px; height:46px; box-sizing:border-box;
+    background:#4a4a4a; border:2px solid #2a2a2a;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .inv-tab img { width:34px; height:34px; image-rendering:pixelated; }
+  .inv-tab:hover { background:#5a5a5a; }
+  .inv-tab.sel { background:#5a5a5a; border-color:#8a8a8a; }
+  .inv-tab.all-tab { width:50px; }
+  .inv-tab.all-tab img { width:32px; height:32px; }
+  .inv-tab.small { width:38px; height:38px; margin-top:4px; }
+  .inv-tab.small img { width:24px; height:24px; }
+  .inv-tab.view img { width:40px; height:30px; }
+
+  /* 主面板：1008 × 567 = 16:9 横向 */
+  .inv-panel {
+    position:absolute; left:196px; top:76px; width:1008px; height:567px;
+    box-sizing:border-box;
+    background:#4a4a4a; border:2px solid #2a2a2a;
+  }
+  .inv-title { position:absolute; right:18px; top:10px; font-size:max(calc(9px * var(--font-scale)), var(--font-min)); color:#c0c0c0; }
+
+  .inv-search {
+    position:absolute; left:18px; top:40px; width:972px; height:44px;
+    box-sizing:border-box;
+    background:#3f3f3f; border:2px solid #2a2a2a;
+    display:flex; align-items:center; gap:12px; padding:0 14px;
+  }
+  .inv-search img { width:26px; height:26px; image-rendering:pixelated; }
+  .inv-search input {
+    flex:1; height:40px; background:transparent; border:none; outline:none;
+    font-family:"Noto Sans", "Minecraft Ten v2", var(--localeSpecificNotoSansFonts), sans-serif;
+    font-size:max(calc(15px * var(--font-scale)), var(--font-min)); color:#fff;
+  }
+  .inv-search input::placeholder { color:rgba(255,255,255,.55); }
+
+  /* 14 列 × 7 行：中性深灰槽 + 更深的边，无高光、无立体阴影 */
+  .inv-grid {
+    position:absolute; left:18px; top:96px; width:942px; height:458px;
+    box-sizing:border-box; padding:3px; overflow:hidden;
+    background:#3a3a3a; border:2px solid #2a2a2a;
+    display:grid; grid-template-columns:repeat(14,1fr); grid-auto-rows:62px; gap:3px;
+  }
+  .inv-cell {
+    background:#5a5a5a; border:2px solid #333333;
+    box-sizing:border-box; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .inv-cell:hover { background:#6b6b6b; border-color:#8a8a8a; }
+  .inv-cell.picked { border-color:#b9b9b9; background:#6b6b6b; }
+  .inv-cell img { width:50px; height:50px; image-rendering:pixelated; }
+  .inv-cell.empty { cursor:default; }
+  .inv-cell.empty:hover { background:#5a5a5a; border-color:#333333; }
+  .inv-empty-hint {
+    position:absolute; left:18px; top:96px; width:942px; height:458px;
+    display:none; align-items:center; justify-content:center;
+    font-size:max(calc(9px * var(--font-scale)), var(--font-min)); color:#c0c0c0; pointer-events:none;
+  }
+  .inv-empty-hint.show { display:flex; }
+  .inv-scroll {
+    position:absolute; right:6px; top:96px; width:8px; height:458px;
+    background:#333333; border:2px solid #2a2a2a; box-sizing:border-box;
+  }
+  .inv-scroll::after {
+    content:''; position:absolute; left:0; top:0; right:0; height:180px;
+    background:#6b6b6b; border:1px solid #8a8a8a;
+  }
+
+  /* 面板下方 9 格快捷栏 */
+  .inv-hotbar {
+    position:absolute; left:50%; top:700px; transform:translateX(-50%);
+    display:flex; gap:4px; padding:6px; box-sizing:border-box;
+    background:#4a4a4a; border:2px solid #2a2a2a;
+  }
+  .inv-hslot {
+    width:52px; height:52px; box-sizing:border-box; cursor:pointer;
+    background:#5a5a5a; border:2px solid #333333;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .inv-hslot:hover { background:#6b6b6b; border-color:#8a8a8a; }
+  .inv-hslot.sel { border-color:#b9b9b9; background:#6b6b6b; }
+  .inv-hslot img { width:40px; height:40px; image-rendering:pixelated; }
+
+  /* 创造+生存 / 仅生存视图：同一套中性深灰扁平槽 */
+  .inv-survival { display:none; position:absolute; inset:0; }
+  .inv-player-box {
+    position:absolute; left:40px; top:30px; width:230px; height:300px;
+    background:#4a4a4a; border:2px solid #2a2a2a;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .inv-player-box img { width:140px; height:auto; image-rendering:pixelated; }
+  .inv-player-name { font-size:max(calc(7px * var(--font-scale)), var(--font-min)); color:#c0c0c0; margin-top:6px; }
+  .inv-armor { position:absolute; left:310px; top:30px; display:flex; flex-direction:column; gap:6px; }
+  .inv-craft { position:absolute; left:310px; top:260px; }
+  .inv-craft-title, .inv-storage-title { font-size:max(calc(7px * var(--font-scale)), var(--font-min)); color:#c0c0c0; margin-bottom:10px; }
+  .inv-craft-grid { display:grid; grid-template-columns:repeat(2,52px); gap:6px; }
+  .inv-storage { position:absolute; left:40px; top:350px; }
+  .inv-storage-grid { display:grid; grid-template-columns:repeat(9,52px); gap:5px; }
+  .inv-slot {
+    width:52px; height:52px; box-sizing:border-box;
+    background:#5a5a5a; border:2px solid #333333;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .inv-screen[data-view="both"] .inv-title,
+  .inv-screen[data-view="survival"] .inv-title { display:none; }
+  .inv-screen[data-view="both"] .inv-survival { display:block; left:50%; }
+  .inv-screen[data-view="both"] .inv-creative {
+    display:block; position:absolute; left:0; top:0; width:50%; height:100%;
+  }
+  .inv-screen[data-view="both"] .inv-search { width:calc(100% - 36px); }
+  .inv-screen[data-view="both"] .inv-grid,
+  .inv-screen[data-view="both"] .inv-empty-hint {
+    width:calc(100% - 36px); grid-template-columns:repeat(7,1fr);
+  }
+  .inv-screen[data-view="both"] .inv-scroll { display:none; }
+  .inv-screen[data-view="survival"] .inv-creative { display:none; }
+  .inv-screen[data-view="survival"] .inv-survival { display:block; }
+  .inv-screen[data-view="both"] .inv-player-box { width:170px; height:270px; }
+  .inv-screen[data-view="both"] .inv-player-box img { width:100px; }
+  .inv-screen[data-view="both"] .inv-armor { left:220px; }
+  .inv-screen[data-view="both"] .inv-craft { left:220px; top:250px; }
+  .inv-screen[data-view="both"] .inv-storage { display:none; }
+
+  .hot-dots {
+    width:44px; height:44px; pointer-events:auto; z-index:5; margin-left:6px;
+    background:rgba(28,32,40,.42); border:2px solid rgba(210,216,226,.55);
+    box-shadow:inset 0 -4px 0 rgba(0,0,0,.26);
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+  }
+  .hot-dots img { width:26px; height:26px; image-rendering:pixelated; }
+  .hot-dots:active { background:rgba(96,110,132,.82); border-color:#fff; }
+
+  /* 聊天界面：Ore UI 浅色顶栏 + 半透明消息板 + 底部输入框 */
+  /* 旧版经典 UI 聊天屏（Ore UI 之前）：实色深灰 + 立体灰按钮，无通透面板、无扁平浅色顶栏 */
+  .chat-screen {
+    position:absolute; inset:0; z-index:60; display:none;
+    background:rgba(0,0,0,.55);          /* 旧版：聊天屏把游戏画面压暗 */
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace;
+  }
+  .chat-screen.open { display:block; }
+  #stage.chat-open .touch-controls, #stage.chat-open .hotbar { display:none !important; }
+  #stage.chat-open .game-hud { display:none; }
+
+  /* 经典 Minecraft GUI 按钮：浅灰实底 + 白上/左高光 + 黑下/右阴影 */
+  .mc-btn {
+    background:#c6c6c6; color:#fff;
+    border-top:2px solid #fff; border-left:2px solid #fff;
+    border-right:2px solid #3b3b3b; border-bottom:2px solid #3b3b3b;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace;
+    font-size:10px; cursor:pointer;
+    text-shadow:1px 1px 0 #383838;
+    image-rendering:pixelated;
+  }
+  .mc-btn:hover { background:#d4d4d4; }
+  .mc-btn:active { border-top-color:#3b3b3b; border-left-color:#3b3b3b;
+                   border-right-color:#fff; border-bottom-color:#fff; }
+
+  /* 左上角「< 退出」+ 右上角「HIDE」（旧版 0.11 起有 hide 按钮） */
+  .chat-back {
+    position:absolute; left:18px; top:16px; height:36px; padding:0 14px;
+  }
+  .chat-back img { display:none; }
+  .chat-hide {
+    position:absolute; right:18px; top:16px; height:36px; padding:0 14px;
+  }
+
+  /* 消息日志：左下角实色黑底，每条消息轮廓只到文字末尾，右侧带滚动条 */
+  .chat-panel {
+    position:absolute; left:18px; bottom:84px; width:720px; height:430px;
+    background:transparent; border:none;   /* 旧版：没有整块面板，只有一条条黑底消息浮在压暗的世界上 */
+    display:flex; flex-direction:column-reverse; justify-content:flex-start;
+  }
+  .chat-list {
+    flex:1; overflow-y:auto; padding:10px 12px;
+    font-size:9px; line-height:1.9; color:#fff;
+  }
+  .chat-msg {
+    display:table; margin-bottom:2px; padding:2px 6px;
+    background:#000; word-break:break-word;   /* 旧版：消息底只到文字末尾 */
+  }
+  .chat-msg .who { color:#fff; }
+  .chat-msg.sys .who { color:#a8a8a8; }
+  .chat-list::-webkit-scrollbar { width:10px; }
+  .chat-list::-webkit-scrollbar-track { background:transparent; }
+  .chat-list::-webkit-scrollbar-thumb { background:#8b8b8b;
+      border-top:2px solid #cfcfcf; border-left:2px solid #cfcfcf;
+      border-right:2px solid #3b3b3b; border-bottom:2px solid #3b3b3b; }
+
+  /* 底部输入条：实色黑凹槽（经典 3D 内凹边），右侧立体 SEND 按钮 */
+  .chat-input-bar {
+    position:absolute; left:18px; bottom:18px; width:720px; height:56px;
+    display:flex; gap:0;
+  }
+  .chat-input {
+    flex:1; height:56px; padding:0 12px;
+    background:#000; color:#fff;
+    border-top:2px solid #3b3b3b; border-left:2px solid #3b3b3b;
+    border-right:2px solid #8b8b8b; border-bottom:2px solid #8b8b8b;
+    font-family:"Minecraft Ten v2", var(--localeSpecificNotoSansFonts), monospace; font-size:9px;
+    outline:none;
+  }
+  .chat-input::placeholder { color:#8b8b8b; }
+  .chat-send {
+    width:120px; height:56px; margin-left:8px;
+  }
+  .chat-send:hover { filter:none; }
+
